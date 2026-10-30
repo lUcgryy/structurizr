@@ -18,8 +18,8 @@ structurizr.ui.LIGHT_MODE_DEFAULTS = {
     strokeWidth: 2
 };
 structurizr.ui.DARK_MODE_DEFAULTS = {
-    background: '#111111',
-    color: '#cccccc',
+    background: '#0f172a',
+    color: '#e2e8f0',
     strokeWidth: 2
 };
 
