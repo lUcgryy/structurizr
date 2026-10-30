@@ -39,7 +39,7 @@ structurizr.ui.Diagram = function(id, diagramIsEditable, constructionCompleteCal
 
     var darkMode = false;
     var canvasColor = '#ffffff';
-    const canvasColorDarkMode = '#111111';
+    const canvasColorDarkMode = '#020617';
 
     var diagramTitle;
     var diagramDescription;
@@ -81,7 +81,28 @@ structurizr.ui.Diagram = function(id, diagramIsEditable, constructionCompleteCal
     var linesToAnimate;
     var animationSteps;
     var animationIndex;
-    const animationDelay = 2000;
+    // long enough for a step's marching dashes (traceDashRun / traceDashSpeed) to finish before the next step
+    const animationDelay = 4000;
+    var traceOverlays = [];
+    var traceFlows = [];
+    var traceMarked = [];
+    var traceFrame;
+    var traceLastTime;
+    var traceLastZoom;
+    const traceDimOpacity = '0.3';
+    // motion is in diagram units, so it scales with the drawing: a line takes the same time at any zoom or window size
+    const traceStreakSpeed = 250;
+    const traceStreakLength = 100;
+    const traceDashSpeed = 60;
+    const traceDashRun = 216;
+    const traceDashPattern = '40 32';
+    // Archify's emphasis, relationship-source and relationship-target colours (default light and dark themes);
+    // its reach colours are the same pair: an arrow leaving a box is emphasis green, an arrow arriving is target violet
+    const traceColours = {
+        light: { emphasis: '#059669', source: '#0891b2', target: '#7c3aed' },
+        dark: { emphasis: '#34d399', source: '#22d3ee', target: '#a78bfa' }
+    };
+    var hoverTraced;
 
     var currentView;
     var currentFilter;
@@ -5519,6 +5540,7 @@ structurizr.ui.Diagram = function(id, diagramIsEditable, constructionCompleteCal
     }
 
     this.startAnimation = function(autoPlay) {
+        stopHoverTrace();
         hideAllElements(1.0);
         hideAllLines(1.0);
         unfadeAllElements();
@@ -5611,6 +5633,11 @@ structurizr.ui.Diagram = function(id, diagramIsEditable, constructionCompleteCal
     };
 
     this.continueAnimation = function(autoPlay) {
+        // a pending auto-play timer can fire after the animation was stopped
+        if (!animationStarted) {
+            return;
+        }
+
         if (this.currentViewIsDynamic()) {
             if (linesToAnimate) {
                 hideAllLines('0.2');
@@ -5631,6 +5658,13 @@ structurizr.ui.Diagram = function(id, diagramIsEditable, constructionCompleteCal
                 }
             }
         } else if (this.currentViewHasAnimation()) {
+            // animationIndex is the next step to show; past the last one the animation ends,
+            // so the last step stays on screen for its own turn instead of ending at once
+            if (animationIndex >= animationSteps.length) {
+                this.stopAnimation();
+                return;
+            }
+
             if (animationIndex === 0) {
                 hideAllLines('0.0');
                 hideAllElements('0.0');
@@ -5650,23 +5684,342 @@ structurizr.ui.Diagram = function(id, diagramIsEditable, constructionCompleteCal
                 }
             }
 
-            if (animationIndex < (animationSteps.length - 1)) {
-                animationIndex++;
+            traceStep(animationIndex);
+            animationIndex++;
 
-                if (autoPlay) {
-                    setTimeout(function () {
-                        self.continueAnimation(true);
-                    }, animationDelay);
-                }
-            } else {
-                this.stopAnimation();
+            if (autoPlay) {
+                setTimeout(function () {
+                    self.continueAnimation(true);
+                }, animationDelay);
             }
         }
     };
 
+    function linesForRelationship(relationshipId, order) {
+        return Object.keys(mapOfIdToLine).filter(function(id) {
+            return order ? id === relationshipId + '/' + order : (id === relationshipId || id.split('/')[0] === relationshipId);
+        }).map(function(id) {
+            return mapOfIdToLine[id];
+        });
+    }
+
+    // the node pulse keyframes are Archify's (archify-node-pulse); the streak and the marching dashes are driven
+    // frame by frame instead, so they keep the same on-screen speed while the diagram is zoomed
+    function ensureTraceStyles() {
+        if (document.getElementById('structurizrTraceStyles')) {
+            return;
+        }
+
+        const style = document.createElement('style');
+        style.id = 'structurizrTraceStyles';
+        style.textContent = [
+            '.structurizrTraceFlow { fill: none; stroke-linecap: round; vector-effect: non-scaling-stroke; pointer-events: none; opacity: 0; }',
+            '.structurizrTraceEdge { stroke-linecap: round; filter: drop-shadow(0 0 var(--structurizr-trace-glow) var(--structurizr-trace-colour)); }',
+            '.structurizrTraceNode { animation: structurizr-node-pulse 3.1s ease-in-out 1; }',
+            '.structurizrTraceGlow { filter: drop-shadow(0 0 var(--structurizr-trace-glow) var(--structurizr-trace-colour)); }',
+            '@keyframes structurizr-node-pulse { 0%, 72%, 100% { filter: none; } 18%, 36% { filter: drop-shadow(0 0 var(--structurizr-trace-glow) var(--structurizr-trace-colour)); } }',
+            '@media (prefers-reduced-motion: reduce) { .structurizrTraceNode { animation: none; } }'
+        ].join('\n');
+        document.head.appendChild(style);
+    }
+
+    function prefersReducedMotion() {
+        return window.matchMedia !== undefined && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    }
+
+    function traceColour(role) {
+        return traceColours[darkMode ? 'dark' : 'light'][role];
+    }
+
+    function elementGroup(elementId) {
+        const box = mapOfIdToBox[elementId];
+        const elementView = box ? paper.findViewByModel(box) : undefined;
+        return elementView ? elementView.el.querySelector('.structurizrElement') : undefined;
+    }
+
+    // Archify's streak opacity over its run: 0.18 to 0.98 by 10%, held to 76%, then out to 0
+    function streakOpacity(progress) {
+        if (progress < 0.1) {
+            return 0.18 + (0.8 * progress / 0.1);
+        }
+        if (progress < 0.76) {
+            return 0.98;
+        }
+        return 0.98 * (1 - progress) / 0.24;
+    }
+
+    // glow is given in screen pixels; the element draws in diagram units, so it is divided by the zoom each time
+    function markForTrace(el, className, glow, colour) {
+        if (!el) {
+            return;
+        }
+
+        el.classList.remove(className);
+        void el.getBoundingClientRect(); // restarts the pulse when the same element is marked again
+        el.style.setProperty('--structurizr-trace-glow', (glow / paper.scale().sx) + 'px');
+        el.style.setProperty('--structurizr-trace-colour', colour);
+        el.classList.add(className);
+        traceMarked.push({ el: el, className: className, glow: glow });
+        startTraceLoop();
+    }
+
+    function endFlow(flow) {
+        flow.el.style.removeProperty('stroke-dasharray');
+        flow.el.style.removeProperty('stroke-dashoffset');
+        flow.el.style.removeProperty('opacity');
+    }
+
+    function clearTrace() {
+        if (traceFrame !== undefined) {
+            cancelAnimationFrame(traceFrame);
+            traceFrame = undefined;
+        }
+        traceOverlays.forEach(function(overlay) {
+            overlay.path.remove();
+        });
+        traceOverlays = [];
+        traceFlows.forEach(endFlow);
+        traceFlows = [];
+        traceMarked.forEach(function(mark) {
+            mark.el.classList.remove(mark.className);
+            mark.el.style.removeProperty('--structurizr-trace-glow');
+            mark.el.style.removeProperty('--structurizr-trace-colour');
+        });
+        traceMarked = [];
+    }
+
+    function startTraceLoop() {
+        if (traceFrame === undefined) {
+            traceLastTime = undefined;
+            traceLastZoom = undefined;
+            traceFrame = requestAnimationFrame(traceTick);
+        }
+    }
+
+    // every frame moves each streak and each dash pattern by speed x elapsed time in diagram units; only the glow,
+    // which is about visibility rather than motion, is sized in screen pixels
+    function traceTick(now) {
+        const zoom = paper.scale().sx;
+        const elapsed = traceLastTime === undefined ? 0 : Math.min(0.1, (now - traceLastTime) / 1000);
+        traceLastTime = now;
+
+        if (zoom !== traceLastZoom) {
+            traceLastZoom = zoom;
+            traceMarked.forEach(function(mark) {
+                mark.el.style.setProperty('--structurizr-trace-glow', (mark.glow / zoom) + 'px');
+            });
+            traceOverlays.forEach(function(overlay) {
+                overlay.path.style.filter = 'drop-shadow(0 0 ' + (4 / zoom) + 'px ' + overlay.colour + ')';
+            });
+        }
+
+        traceOverlays = traceOverlays.filter(function(overlay) {
+            const d = overlay.view.getSerializedConnection();
+            if (overlay.path.getAttribute('d') !== d) {
+                overlay.path.setAttribute('d', d);
+            }
+
+            const length = Math.max(1, overlay.view.getConnectionLength());
+            overlay.progress += traceStreakSpeed * elapsed / length;
+            if (overlay.progress >= 1) {
+                overlay.path.remove();
+                return false;
+            }
+
+            const streak = Math.min(0.5, traceStreakLength / length);
+            overlay.path.style.strokeDasharray = streak + ' ' + (1 - streak);
+            overlay.path.style.strokeDashoffset = String(-overlay.progress);
+            overlay.path.style.opacity = String(streakOpacity(overlay.progress));
+            return true;
+        });
+
+        traceFlows = traceFlows.filter(function(flow) {
+            flow.travelled += traceDashSpeed * elapsed;
+            if (flow.travelled >= traceDashRun) {
+                endFlow(flow);
+                return false;
+            }
+
+            // Archify's edge flow: dashes drift toward the destination while fading in from 0.42
+            flow.el.style.strokeDasharray = traceDashPattern;
+            flow.el.style.strokeDashoffset = String(traceDashRun - flow.travelled);
+            flow.el.style.opacity = String(Math.min(1, 0.42 + 0.58 * flow.travelled / (0.88 * traceDashRun)));
+            return true;
+        });
+
+        const running = traceOverlays.length > 0 || traceFlows.length > 0 || traceMarked.length > 0;
+        traceFrame = running ? requestAnimationFrame(traceTick) : undefined;
+    }
+
+    // the line and its arrowhead keep a coloured glow for as long as the hover lasts, so the direction stays
+    // readable after the streak has passed
+    function glowLines(lineViews, colour) {
+        lineViews.forEach(function(lineView) {
+            markForTrace(lineView.el.querySelector('[joint-selector="line"]'), 'structurizrTraceEdge', 4, colour);
+        });
+    }
+
+    // a short glowing streak runs once along each line from source to destination and fades
+    function pulseLines(lineViews, colour) {
+        ensureTraceStyles();
+        if (prefersReducedMotion()) {
+            return;
+        }
+
+        lineViews.forEach(function(lineView) {
+            const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+            path.setAttribute('class', 'structurizrTraceFlow');
+            path.setAttribute('pathLength', '1');
+            path.setAttribute('d', lineView.getSerializedConnection());
+            path.style.stroke = colour;
+            path.style.strokeWidth = '3.35px';
+            path.style.filter = 'drop-shadow(0 0 ' + (4 / paper.scale().sx) + 'px ' + colour + ')';
+            lineView.el.appendChild(path);
+            traceOverlays.push({ path: path, view: lineView, colour: colour, progress: 0 });
+        });
+        startTraceLoop();
+    }
+
+    // one pass of marching dashes along each new line, which then settles with a glow; the new boxes pulse
+    function flowLines(lineViews, elementIds) {
+        ensureTraceStyles();
+        const colour = traceColour('emphasis');
+        const reducedMotion = prefersReducedMotion();
+
+        lineViews.forEach(function(lineView) {
+            const line = lineView.el.querySelector('[joint-selector="line"]');
+            markForTrace(line, 'structurizrTraceEdge', 3, colour);
+            if (line && !reducedMotion) {
+                traceFlows.push({ el: line, travelled: 0 });
+            }
+        });
+        elementIds.forEach(function(elementId) {
+            markForTrace(elementGroup(elementId), 'structurizrTraceNode', 8, colour);
+        });
+        startTraceLoop();
+    }
+
+    function viewsOfLines(lines) {
+        return lines.map(function(line) {
+            return paper.findViewByModel(line);
+        }).filter(function(lineView) {
+            return lineView !== undefined;
+        });
+    }
+
+    // hovering a box keeps it, its neighbours and the lines between them at full strength, dims the rest,
+    // glows the box and pulses its lines, outward ones in green and inward ones in violet like Archify's
+    // downstream and upstream reach; hovering a line glows its source and destination like Archify's
+    // relationship preview
+    function startHoverTrace(cellView) {
+        if (animationStarted || hoverTraced === cellView) {
+            return;
+        }
+
+        var lineViews;
+        var elementIds;
+        var hoveredId;
+        const model = cellView.model;
+        if (model.relationshipInView) {
+            lineViews = [cellView];
+            elementIds = [];
+        } else if (model.elementInView && mapOfIdToBox[model.elementInView.id] === model && model.attributes.type !== 'structurizr.boundary') {
+            hoveredId = model.elementInView.id;
+            lineViews = connections[hoveredId] || [];
+            elementIds = [hoveredId];
+        } else {
+            return;
+        }
+        if (lineViews.length === 0) {
+            return;
+        }
+
+        // a line is inward when it ends at the hovered box; a line from a box to itself counts as outward
+        const outward = [];
+        const inward = [];
+        lineViews.forEach(function(lineView) {
+            const relationship = structurizr.workspace.findRelationshipById(lineView.model.relationshipInView.id);
+            if (relationship) {
+                elementIds.push(relationship.sourceId, relationship.destinationId);
+                (relationship.destinationId === hoveredId && relationship.sourceId !== hoveredId ? inward : outward).push(lineView);
+            }
+        });
+
+        stopHoverTrace();
+        hoverTraced = cellView;
+
+        Object.keys(mapOfIdToBox).forEach(function(elementId) {
+            hideElement(elementId, elementIds.indexOf(elementId) > -1 ? '1.0' : traceDimOpacity);
+        });
+        hideAllLines(traceDimOpacity);
+        lineViews.forEach(function(lineView) {
+            $('#' + lineView.el.id).css('opacity', '1.0');
+        });
+
+        clearTrace();
+        ensureTraceStyles();
+        if (model.relationshipInView) {
+            markForTrace(elementGroup(elementIds[0]), 'structurizrTraceGlow', 7, traceColour('source'));
+            markForTrace(elementGroup(elementIds[1]), 'structurizrTraceGlow', 7, traceColour('target'));
+            pulseLines(lineViews, traceColour('emphasis'));
+        } else {
+            markForTrace(elementGroup(hoveredId), 'structurizrTraceGlow', 8, traceColour('emphasis'));
+            glowLines(outward, traceColour('emphasis'));
+            glowLines(inward, traceColour('target'));
+            pulseLines(outward, traceColour('emphasis'));
+            pulseLines(inward, traceColour('target'));
+        }
+    }
+
+    function stopHoverTrace() {
+        if (hoverTraced === undefined) {
+            return;
+        }
+
+        hoverTraced = undefined;
+        clearTrace();
+        hideAllLines('1.0');
+        hideAllElements('1.0');
+        runFilter(filter.id);
+    }
+
+    // the current step and the ends of its new lines at full strength, earlier steps dimmed
+    function traceStep(index) {
+        const current = animationSteps[index];
+        const relationshipIds = current.relationships || [];
+        const ends = [];
+        relationshipIds.forEach(function(relationshipId) {
+            const relationship = structurizr.workspace.findRelationshipById(relationshipId);
+            if (relationship) {
+                ends.push(relationship.sourceId, relationship.destinationId);
+            }
+        });
+
+        for (var i = 0; i < index; i++) {
+            (animationSteps[i].elements || []).forEach(function(elementId) {
+                if (ends.indexOf(elementId) === -1) {
+                    hideElement(elementId, traceDimOpacity);
+                }
+            });
+            (animationSteps[i].relationships || []).forEach(function(relationshipId) {
+                hideRelationship(relationshipId, traceDimOpacity);
+            });
+        }
+        ends.forEach(function(elementId) {
+            showElement(elementId);
+        });
+
+        var lines = [];
+        relationshipIds.forEach(function(relationshipId) {
+            lines = lines.concat(linesForRelationship(relationshipId));
+        });
+        clearTrace();
+        flowLines(viewsOfLines(lines), current.elements || []);
+    }
+
     function highlightRelationship(cellView) {
         $('#' + cellView.id).children().first().css({
-            'stroke': '#aaaaaa',
+            'stroke': darkMode ? 'rgba(52, 211, 153, 0.35)' : 'rgba(5, 150, 105, 0.25)',
             'stroke-width': 15
         });
     }
@@ -5983,6 +6336,8 @@ structurizr.ui.Diagram = function(id, diagramIsEditable, constructionCompleteCal
     this.stopAnimation = function() {
         animationStarted = false;
         fireAnimationStoppedEvent();
+        clearTrace();
+        hoverTraced = undefined;
 
         hideAllLines('1.0');
         hideAllElements('1.0');
@@ -6008,10 +6363,12 @@ structurizr.ui.Diagram = function(id, diagramIsEditable, constructionCompleteCal
         const viewOrFilter = (currentFilter !== undefined ? currentFilter : currentView);
         const zoom = getViewOrViewSetProperty(viewOrFilter, 'structurizr.zoomOnAnimation', 'false') === 'true';
         const elementsInStep = [];
+        const linesInStep = [];
 
         var line = linesToAnimate[animationIndex];
         while (animationIndex < linesToAnimate.length && line.relationshipInView.order === order) {
             showRelationship(line.relationshipInView.id, line.relationshipInView.order);
+            linesInStep.push(line);
 
             var relationship = structurizr.workspace.findRelationshipById(line.relationshipInView.id);
 
@@ -6024,6 +6381,9 @@ structurizr.ui.Diagram = function(id, diagramIsEditable, constructionCompleteCal
             animationIndex++;
             line = linesToAnimate[animationIndex];
         }
+
+        clearTrace();
+        flowLines(viewsOfLines(linesInStep), elementsInStep);
 
         if (zoom) {
             zoomFitElements(elementsInStep);
@@ -6520,6 +6880,16 @@ structurizr.ui.Diagram = function(id, diagramIsEditable, constructionCompleteCal
     }
 
     function addPaperEventHandlers() {
+        paper.on('cell:mouseenter', function (cellView) {
+            startHoverTrace(cellView);
+        });
+
+        paper.on('cell:mouseleave', function (cellView) {
+            if (hoverTraced === cellView) {
+                stopHoverTrace();
+            }
+        });
+
         paper.on('cell:mouseover', function (cellView, evt) {
             if (cellView.model.elementInView) {
                 highlightedElement = cellView;
