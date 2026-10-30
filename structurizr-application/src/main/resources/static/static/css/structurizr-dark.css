@@ -1,23 +1,23 @@
 body {
-    background: #111111;
-    color: #dddddd;
+    background: #0f172a;
+    color: #e2e8f0;
 }
 
 #footer {
-    background: #111111;
+    background: #0f172a;
 }
 
 .table-striped > tbody > tr:nth-of-type(odd) {
-    background-color: #191919;
+    background-color: #131c31;
 }
 
 .table > tbody > tr > td, .table > tbody > tr > th, .table > tfoot > tr > td, .table > tfoot > tr > th, .table > thead > tr > td, .table > thead > tr > th {
-    border-top: 1px solid #444444;
-    background: #111111;
+    border-top: 1px solid #334155;
+    background: #0f172a;
 }
 
 .table > thead > tr > th {
-    border-bottom: 2px solid #444444;
+    border-bottom: 2px solid #334155;
 }
 
 code {
@@ -26,10 +26,10 @@ code {
 }
 
 .thumbnail {
-    border: solid 1px #444444;
+    border: solid 1px #334155;
 }
 .img-thumbnail, .thumbnail {
-    background: #111111;
+    background: #0f172a;
 }
 
 .icon-xs {
@@ -65,38 +65,38 @@ code {
 }
 
 .form-control {
-    background: #222222;
-    color: #eeeeee;
-    border: 1px solid #999999;
+    background: #1e293b;
+    color: #f1f5f9;
+    border: 1px solid #94a3b8;
 }
 
 .form-control[disabled], .form-control[readonly], fieldset[disabled] .form-control {
     cursor: not-allowed;
-    background-color: #111111;
-    color: #555555;
+    background-color: #0f172a;
+    color: #475569;
     opacity: 1;
 }
 
 .modal-content {
-    background: #111111;
-    border: #dddddd 1px solid;
-    color: #dddddd;
+    background: #0f172a;
+    border: #e2e8f0 1px solid;
+    color: #e2e8f0;
 }
 
 .modal-header {
-    border-bottom: 1px solid #111111;
+    border-bottom: 1px solid #0f172a;
 }
 
 .modal-header .close {
-    color: #eeeeee;
+    color: #f1f5f9;
 }
 
 .modal-footer {
-    border-top: 1px solid #111111;
+    border-top: 1px solid #0f172a;
 }
 
 #diagramViewport {
-    background: #333333;
+    background: #0b1120;
 }
 
 .btn-default {
@@ -104,12 +104,12 @@ code {
 }
 
 .btn-default.disabled, .btn-default:disabled, .btn-default[disabled] {
-    background-color: #777777;
+    background-color: #64748b;
     background-image: none;
 }
 
 hr {
-    border-top: 1px solid #444444;
+    border-top: 1px solid #334155;
 }
 
 .img-light {
@@ -120,53 +120,53 @@ hr {
 }
 
 #exploreGraphPanel, #exploreTreePanel {
-    background: #111111;
+    background: #0f172a;
 }
 
 #exploreGraph text, #exploreTree text {
-    fill: #eeeeee;
-    stroke: #111111;
+    fill: #f1f5f9;
+    stroke: #0f172a;
     paint-order: stroke;
 }
 
 #exploreGraph .nodeName {
-    fill: #eeeeee;
+    fill: #f1f5f9;
 }
 
 #exploreGraph .nodeMetadata {
-    fill: #aaaaaa;
+    fill: #94a3b8;
 }
 
 #topNavigation {
-    background: #111111;
-    border-bottom: solid 1px #000000;
-    box-shadow: 0px 0px 3px #000000;
+    background: #0f172a;
+    border-bottom: solid 1px #1e293b;
+    box-shadow: 0px 0px 3px #1e293b;
     text-shadow: none;
 }
 
 #workspaceSummaryControls, #editorControls, #diagramControls, #explorationControls, #documentationControls, #decisionLogControls, #healthControls {
-    background: #111111;
-    border-bottom: solid 1px #000000;
-    box-shadow: 0px 0px 3px #000000;
+    background: #0f172a;
+    border-bottom: solid 1px #1e293b;
+    box-shadow: 0px 0px 3px #1e293b;
 }
 
 #diagramNavigationPanel {
-    background: #111111;
-    border-right: solid 1px #000000;
+    background: #0f172a;
+    border-right: solid 1px #1e293b;
 }
 
 .structurizrDiagramViewport {
-    background: #333333;
+    background: #0b1120;
 }
 
 .diagramThumbnailActive {
-    background: #333333;
+    background: #1e293b;
     color: #ffffff;
-    border: solid 1px #333333;
+    border: solid 1px #1e293b;
 }
 
 .diagramLevel {
-    background: #444444;
+    background: #334155;
 }
 .diagramLevel1 {
     background: #08427B;
@@ -182,58 +182,58 @@ hr {
 }
 
 #filterModal .tagOn {
-    background: #aaaaaa;
+    background: #94a3b8;
     color: #ffffff;
-    border: solid 1px #aaaaaa;
+    border: solid 1px #94a3b8;
 }
 #filterModal .tagOff {
-    background: #111111;
-    color: #aaaaaa;
-    border: solid 1px #aaaaaa;
+    background: #0f172a;
+    color: #94a3b8;
+    border: solid 1px #94a3b8;
 }
 
 #documentationContent table th, #decisionLogContent table th {
-    background: #333333;
+    background: #1e293b;
 }
 
 .decisionLogSummary table td {
-    border-top: 1px solid #333333 !important;
+    border-top: 1px solid #1e293b !important;
 }
 
 .btn-default, .btn-default:hover {
-    background: #333333;
-    border: solid 1px #333333;
+    background: #1e293b;
+    border: solid 1px #1e293b;
 }
 .btn-default:disabled {
-    background: #111111;
-    border: solid 1px #222222;
+    background: #0f172a;
+    border: solid 1px #1e293b;
 }
 .icon-btn {
     filter: invert(1.0);
 }
 
 .ace_editor {
-    border: solid 1px #444444;
+    border: solid 1px #334155;
 }
 .ace_content {
-    background: #111111;
+    background: #0f172a;
 }
 .ace-tm .ace_gutter {
-    background: #444444;
+    background: #334155;
     color: white;
 }
 .ace-tm .ace_gutter-active-line {
-    background: #777777;
+    background: #64748b;
 }
 .ace_structurizr_variable {
     color: #aa2222;
 }
 .ace_structurizr_string {
-    color: #aaaaaa;
+    color: #94a3b8;
 }
 
 pre {
-    border: 1px solid #777777;
+    border: 1px solid #64748b;
     color: #aaa;
 }
 
