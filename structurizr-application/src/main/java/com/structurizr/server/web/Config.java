@@ -16,9 +16,10 @@ public class Config implements WebMvcConfigurer {
 
     @Override
     public void addResourceHandlers(ResourceHandlerRegistry registry) {
+        // revalidated on every load, so a rebuilt script is picked up by a normal reload
         registry.addResourceHandler("/static/js/structurizr*", "/static/css/structurizr*")
                 .addResourceLocations("classpath:/static/static/js/", "classpath:/static/static/css/")
-                .setCacheControl(CacheControl.maxAge(365, TimeUnit.DAYS))
+                .setCacheControl(CacheControl.noCache())
                 .resourceChain(false)
                 .addResolver(new VersionResourceResolver().addContentVersionStrategy("/**"))
                 .addTransformer(new CssLinkResourceTransformer());

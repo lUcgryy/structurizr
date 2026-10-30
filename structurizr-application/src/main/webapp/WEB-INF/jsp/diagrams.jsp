@@ -9,7 +9,7 @@
 <%-- creating animated GIFs --%>
 <script type="text/javascript" src="/static/js/gifshot-0.4.4.js"></script>
 
-<script type="text/javascript" src="<c:url value="/static/js/structurizr-diagram.js" />"></script>
+<script type="text/javascript" src="<c:url value="/static/js/structurizr-diagram.js?v=2" />"></script>
 <script type="text/javascript" src="<c:url value="/static/js/structurizr-healthcheck.js" />"></script>
 
 <c:if test="${retainWorkspaceLock}">

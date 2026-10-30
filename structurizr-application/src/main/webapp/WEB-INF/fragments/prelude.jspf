@@ -31,7 +31,7 @@
     <script src="/static/js/jquery-3.7.1.min.js"></script>
     <script src="/static/js/bootstrap-5.3.7.min.js"></script>
     <script type="text/javascript" src="<c:url value="/static/js/structurizr.js" />"></script>
-    <script type="text/javascript" src="<c:url value="/static/js/structurizr-ui.js" />"></script>
+    <script type="text/javascript" src="<c:url value="/static/js/structurizr-ui.js?v=2" />"></script>
     <script type="text/javascript" src="<c:url value="/static/js/structurizr-util.js" />"></script>
 
     <c:if test="${not empty js}">
@@ -46,7 +46,7 @@
 </head>
 
 <script nonce="${scriptNonce}">
-    structurizr.ui.initDarkMode('<c:url value="/static/css/structurizr-dark.css" />');
+    structurizr.ui.initDarkMode('<c:url value="/static/css/structurizr-dark.css?v=2" />');
 </script>
 
 <body>
