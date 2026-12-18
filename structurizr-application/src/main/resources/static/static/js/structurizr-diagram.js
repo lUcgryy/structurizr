@@ -3760,13 +3760,28 @@ structurizr.ui.Diagram = function(id, diagramIsEditable, constructionCompleteCal
         if (routing === undefined || routing === 'Direct') {
             link.unset('router');
             link.connector('rounded');
+            setAnchors(link, undefined);
         } else if (routing === 'Orthogonal') {
             link.set('router', { name: 'orthogonal' });
             link.connector('rounded');
+            // a right-angle line meets the side of a box level with its nearest corner point,
+            // so several lines on one side each get their own place instead of sharing the middle
+            setAnchors(link, { name: 'perpendicular' });
         } else if (routing === 'Curved') {
             link.unset('router');
             link.connector('smooth');
+            setAnchors(link, undefined);
         }
+    }
+
+    function setAnchors(link, anchor) {
+        ['source', 'target'].forEach(function(end) {
+            if (anchor) {
+                link.prop([end, 'anchor'], anchor);
+            } else {
+                link.removeProp([end, 'anchor']);
+            }
+        });
     }
 
     function setJump(link, jump, thickness) {

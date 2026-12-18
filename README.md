@@ -26,6 +26,7 @@ This is a private copy of [structurizr/structurizr](https://github.com/structuri
 - Hovering a box keeps it and its neighbours lit and dims the rest; a streak runs once along each connected line, green for outward lines and violet for inward lines, and each line keeps a glow in its colour while the hover lasts. Hovering a line glows its source cyan and its destination violet.
 - Motion speed is in diagram units, so a line takes the same time to cross at any zoom or window size.
 - Dark mode uses a slate palette with a near-black canvas.
+- A line with Orthogonal routing meets a box level with its nearest corner point (the `perpendicular` anchor of JointJS), so several lines on one side of a box each get their own place and do not share the middle of the side.
 - The diagram scripts and stylesheet are served with `Cache-Control: no-cache`, so a normal reload picks up a rebuild.
 
 The pre-built `structurizr/structurizr` image carries a licence that forbids modifying it, so this fork is built from source. The source is Apache 2.0.
